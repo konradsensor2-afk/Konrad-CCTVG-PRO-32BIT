@@ -9,7 +9,7 @@
     <PlatformTarget>x86</PlatformTarget>
     <SelfContained>true</SelfContained>
     <AssemblyName>CCTVG_Centrum_Dowodzenia</AssemblyName>
-    <Version>3.0.0</Version>
+    <Version>4.0.0</Version>
     <ApplicationIcon>../manager.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
