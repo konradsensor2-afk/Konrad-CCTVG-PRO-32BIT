@@ -24,13 +24,20 @@ internal sealed class Workspace
     public List<string[]> subskrypcje {get;set;}=new();
     public string? download_folder {get;set;}
 }
+internal sealed class HiddenTabs:TabControl
+{
+    protected override void WndProc(ref Message m){if(m.Msg==0x1328&&!DesignMode){m.Result=(IntPtr)1;return;}base.WndProc(ref m);}
+}
 internal sealed class Dashboard:Form
 {
     static readonly Color Ink=ColorTranslator.FromHtml("#060e0b"), PanelBg=ColorTranslator.FromHtml("#101e17"),
         Green=ColorTranslator.FromHtml("#39ff14"), White=ColorTranslator.FromHtml("#e9f4ed"), Border=ColorTranslator.FromHtml("#31543a");
     readonly string folder, file;
     Workspace data;
-    readonly TabControl tabs=new(){Dock=DockStyle.Fill,DrawMode=TabDrawMode.OwnerDrawFixed,ItemSize=new Size(108,30),SizeMode=TabSizeMode.Fixed,Multiline=true};
+    readonly HiddenTabs tabs=new(){Dock=DockStyle.Fill};
+    readonly FlowLayoutPanel aiBar=new(){Dock=DockStyle.Fill,WrapContents=false,AutoScroll=true};
+    readonly Dictionary<TabPage,string> aiPages=new();
+    int aiNumber;
     readonly TextBox address=new(){Dock=DockStyle.Fill};
     readonly Label status=new(){Dock=DockStyle.Fill};
     readonly Dictionary<string,TabPage> local=new();
@@ -48,7 +55,7 @@ internal sealed class Dashboard:Form
         folder=path;Directory.CreateDirectory(folder);file=Path.Combine(folder,"workspace.json");
         try {data=File.Exists(file)?JsonSerializer.Deserialize<Workspace>(File.ReadAllText(file))??new():new();}
         catch(Exception ex){data=new();MessageBox.Show("Nie udało się odczytać danych: "+ex.Message);}
-        Text="CCTVG CENTRUM DOWODZENIA 4.0"; MinimumSize=new Size(1050,650);
+        Text="CCTVG CENTRUM DOWODZENIA 4.2"; MinimumSize=new Size(1050,650);
         Size=new Size(1440,900);WindowState=FormWindowState.Maximized;BackColor=Ink;ForeColor=White;Font=new Font("Segoe UI",10);
         try{Icon=new Icon(Path.Combine(AppContext.BaseDirectory,"manager.ico"));}catch{}
         var shell=Grid(2,3);shell.ColumnStyles.Add(new(SizeType.Absolute,190));shell.ColumnStyles.Add(new(SizeType.Percent,100));
@@ -62,51 +69,23 @@ internal sealed class Dashboard:Form
         shell.Controls.Add(header,0,0);shell.SetColumnSpan(header,2);
         var sidebar=new FlowLayoutPanel(){Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(10),BackColor=Ink};
         shell.Controls.Add(sidebar,0,1);
-        var main=Grid(1,3);main.RowStyles.Add(new(SizeType.Absolute,44));main.RowStyles.Add(new(SizeType.Absolute,52));main.RowStyles.Add(new(SizeType.Percent,100));shell.Controls.Add(main,1,1);
-        var top=Grid(6,1);
-        foreach(var item in Services.Take(3).Concat(Services.Where(x=>x.Name=="Messenger")))
-        {top.ColumnStyles.Add(new(SizeType.Percent,100f/6));top.Controls.Add(ButtonFor(item.Name,()=>_ = OpenWeb(item.Url,item.Name)));}
-        top.ColumnStyles.Add(new(SizeType.Percent,100f/6));top.Controls.Add(ButtonFor("+ Zakładka",AddCustomTab));
-        top.ColumnStyles.Add(new(SizeType.Percent,100f/6));top.Controls.Add(ButtonFor("Pełne pole",()=>{sidebar.Visible=!sidebar.Visible;shell.ColumnStyles[0].Width=sidebar.Visible?190:0;}));
-        main.Controls.Add(top,0,0);
-        var nav=Grid(7,1);
-        foreach(var width in new[]{44,44,44})nav.ColumnStyles.Add(new(SizeType.Absolute,width));
-        nav.ColumnStyles.Add(new(SizeType.Percent,100));nav.ColumnStyles.Add(new(SizeType.Absolute,75));nav.ColumnStyles.Add(new(SizeType.Absolute,44));nav.ColumnStyles.Add(new(SizeType.Absolute,44));
-        nav.Controls.Add(ButtonFor("‹",()=>{var w=CurrentWeb();if(w?.CanGoBack==true)w.GoBack();}),0,0);
-        nav.Controls.Add(ButtonFor("›",()=>{var w=CurrentWeb();if(w?.CanGoForward==true)w.GoForward();}),1,0);
-        nav.Controls.Add(ButtonFor("↻",()=>CurrentWeb()?.Reload()),2,0);
-        address.Font=new Font("Segoe UI",12);address.BackColor=PanelBg;address.ForeColor=White;address.BorderStyle=BorderStyle.FixedSingle;address.Margin=new Padding(4,11,4,8);address.PlaceholderText="Wyszukaj w Google lub wpisz adres...";
-        address.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;NavigateAddress();}};
-        nav.Controls.Add(address,3,0);
-        nav.Controls.Add(ButtonFor("Otwórz",NavigateAddress),4,0);
-        nav.Controls.Add(ButtonFor("☆",SaveCurrent),5,0);
-        nav.Controls.Add(ButtonFor("×",CloseCurrent),6,0);
-        main.Controls.Add(nav,0,1);main.Controls.Add(tabs,0,2);
-        tabs.DrawItem+=(_,e)=>{
-            var r=e.Bounds;bool active=e.Index==tabs.SelectedIndex;
-            using var brush=new SolidBrush(active?Color.FromArgb(30,75,30):PanelBg);e.Graphics.FillRectangle(brush,r);
-            TextRenderer.DrawText(e.Graphics,tabs.TabPages[e.Index].Text,Font,r,active?Green:White,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);
-        };
-        tabs.SelectedIndexChanged+=(_,_)=>{address.Text=CurrentWeb()?.Source?.AbsoluteUri??"";foreach(var x in side)x.Value.BackColor=tabs.SelectedTab==local.GetValueOrDefault(x.Key)?Color.FromArgb(29,78,26):Ink;};
+        var main=Grid(1,2);main.RowStyles.Add(new(SizeType.Absolute,0));main.RowStyles.Add(new(SizeType.Percent,100));shell.Controls.Add(main,1,1);
+        main.Controls.Add(aiBar,0,0);main.Controls.Add(tabs,0,1);
+        tabs.SelectedIndexChanged+=(_,_)=>{main.RowStyles[0].Height=(tabs.SelectedTab!=null&&(aiPages.ContainsKey(tabs.SelectedTab)||tabs.SelectedTab==local.GetValueOrDefault("Asystenci AI")))?48:0;RefreshAiBar();};
         var home=Page("Pulpit");
-        var hero=Grid(1,4);hero.Padding=new Padding(20,10,20,10);
-        hero.RowStyles.Add(new(SizeType.Percent,23));hero.RowStyles.Add(new(SizeType.Absolute,56));hero.RowStyles.Add(new(SizeType.Percent,57));hero.RowStyles.Add(new(SizeType.Percent,20));
-        home.Controls.Add(hero);
-        hero.Controls.Add(LabelFor("Google",43,White),0,0);
-        var searchGrid=Grid(3,1);searchGrid.ColumnStyles.Add(new(SizeType.Percent,16));searchGrid.ColumnStyles.Add(new(SizeType.Percent,68));searchGrid.ColumnStyles.Add(new(SizeType.Percent,16));
-        var search=new TextBox(){Dock=DockStyle.Fill,BackColor=PanelBg,ForeColor=White,Font=new Font("Segoe UI",15),PlaceholderText="Wyszukaj w Google",Margin=new Padding(4,12,4,4)};
-        void Search(){if(!string.IsNullOrWhiteSpace(search.Text))_ = OpenWeb(Url(search.Text),"Google");}
-        search.KeyDown+=(_,e)=>{if(e.KeyCode==Keys.Enter){e.SuppressKeyPress=true;Search();}};
-        searchGrid.Controls.Add(search,1,0);searchGrid.Controls.Add(ButtonFor("Szukaj",Search),2,0);hero.Controls.Add(searchGrid,0,1);
+        var hero=Grid(1,3);hero.Padding=new Padding(20,10,20,10);
+        hero.RowStyles.Add(new(SizeType.Absolute,50));hero.RowStyles.Add(new(SizeType.Percent,80));hero.RowStyles.Add(new(SizeType.Percent,20));
+        home.Controls.Add(hero);hero.Controls.Add(LabelFor("Twoje aplikacje",22,Green),0,0);
         var tiles=Grid(4,3);for(int i=0;i<4;i++)tiles.ColumnStyles.Add(new(SizeType.Percent,25));for(int i=0;i<3;i++)tiles.RowStyles.Add(new(SizeType.Percent,100f/3));
-        foreach(var service in Services){var item=service;tiles.Controls.Add(Tile(item.Glyph,item.Name,()=>_ = OpenWeb(item.Url,item.Name)));}
-        tiles.Controls.Add(Tile("▦","Moje programy",()=>Select("Moje programy")));hero.Controls.Add(tiles,0,2);
+        foreach(var service in Services){var item=service;tiles.Controls.Add(Tile(item.Glyph,item.Name,()=>OpenService(item.Name,item.Url)));}
+        tiles.Controls.Add(Tile("▦","Moje programy",()=>Select("Moje programy")));hero.Controls.Add(tiles,0,1);
         var quick=Grid(3,1);for(int i=0;i<3;i++)quick.ColumnStyles.Add(new(SizeType.Percent,100f/3));
         quick.Controls.Add(Tile("＋","Dodaj zakładkę",AddCustomTab));
         quick.Controls.Add(Tile("☁","Chmura i pliki",()=>Select("Chmura i pliki")));
-        quick.Controls.Add(Tile("⚙","Connectory",()=>Select("Connectory")));hero.Controls.Add(quick,0,3);
+        quick.Controls.Add(Tile("⚙","Connectory",()=>Select("Connectory")));hero.Controls.Add(quick,0,2);
         var ai=Page("Asystenci AI");var aiGrid=Grid(1,3);foreach(var item in Services.Take(3)){aiGrid.RowStyles.Add(new(SizeType.Percent,100f/3));aiGrid.Controls.Add(Tile(item.Glyph,item.Name,()=>_ = OpenWeb(item.Url,item.Name)));}ai.Controls.Add(aiGrid);
         apps=Records("Moje programy",data.apps,new[]{"Nazwa","Ścieżka / URL"},true);
+        Records("Moje płatności",data.subskrypcje,new[]{"Usługa","Koszt PLN","Termin płatności","Status"});
         var connectors=Page("Connectory");var con=Grid(2,6);con.ColumnStyles.Add(new(SizeType.Percent,50));con.ColumnStyles.Add(new(SizeType.Percent,50));for(int i=0;i<6;i++)con.RowStyles.Add(new(SizeType.Percent,100f/6));
         foreach(var item in Services){con.Controls.Add(Tile(item.Glyph,item.Name,()=>_ = OpenWeb(item.Url,item.Name)));}
         con.Controls.Add(ButtonFor("+ Własna integracja",AddCustomTab));con.Controls.Add(LabelFor("Skróty do usług • logowanie indywidualne",11,White));connectors.Controls.Add(con);
@@ -114,14 +93,15 @@ internal sealed class Dashboard:Form
         var files=Page("Wspólny folder");var fg=Grid(1,3);for(int i=0;i<3;i++)fg.RowStyles.Add(new(SizeType.Percent,100f/3));
         downloadLabel=LabelFor(data.download_folder??"Nie wybrano katalogu pobierania",14,White);fg.Controls.Add(downloadLabel);fg.Controls.Add(ButtonFor("Wybierz folder pobierania",ChooseFolder));fg.Controls.Add(ButtonFor("Otwórz folder",()=>External(data.download_folder??Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments))));files.Controls.Add(fg);
         var settings=Page("Ustawienia");var sg=Grid(1,4);for(int i=0;i<4;i++)sg.RowStyles.Add(new(SizeType.Percent,25));
-        sg.Controls.Add(LabelFor("Wersja 4.0 • proces "+(IntPtr.Size*8)+" bit\nDane: "+folder,14,White));
+        sg.Controls.Add(LabelFor("Wersja 4.2 • proces "+(IntPtr.Size*8)+" bit\nDane: "+folder,14,White));
         sg.Controls.Add(ButtonFor("Otwórz folder danych",()=>External(folder)));
         sg.Controls.Add(ButtonFor("Konto Google — autoryzacja w przeglądarce",()=>External("https://accounts.google.com/")));
         sg.Controls.Add(ButtonFor("Pobierz WebView2 Runtime",()=>External("https://developer.microsoft.com/microsoft-edge/webview2/")));settings.Controls.Add(sg);
-        foreach(var item in new[]{("Pulpit","⌂"),("Asystenci AI","✦"),("Moje programy","▦"),("Connectory","⚙"),("Chmura i pliki","☁"),("Wspólny folder","▱"),("Ustawienia","⚙")})
+        foreach(var item in new[]{("Pulpit","⌂"),("Moje płatności","▤"),("Asystenci AI","✦"),("Moje programy","▦"),("Connectory","⚙"),("Chmura i pliki","☁"),("Wspólny folder","▱"),("Ustawienia","⚙")})
         {var name=item.Item1;var b=ButtonFor(item.Item2+"   "+name,()=>Select(name));b.Width=164;b.Height=38;b.Dock=DockStyle.None;b.TextAlign=ContentAlignment.MiddleLeft;b.BackColor=Ink;side[name]=b;sidebar.Controls.Add(b);}
+        foreach(var service in Services.Where(x=>x.Name=="Messenger"||x.Name=="Google Drive")){var b=ButtonFor(service.Name,()=>OpenService(service.Name,service.Url));b.Dock=DockStyle.None;b.Width=164;b.Height=38;sidebar.Controls.Add(b);}
         var add=ButtonFor("+ Podłącz mój program",()=>{Select("Moje programy");AddApp(false);});add.Width=164;add.Height=45;add.Dock=DockStyle.None;sidebar.Controls.Add(add);
-        status.ForeColor=Green;status.TextAlign=ContentAlignment.MiddleLeft;status.Text="  CCTVG 4.0  |  Windows x86  |  Dane lokalne";shell.Controls.Add(status,0,2);shell.SetColumnSpan(status,2);
+        status.ForeColor=Green;status.TextAlign=ContentAlignment.MiddleLeft;status.Text="  CCTVG 4.2  |  Windows x86  |  Dane lokalne";shell.Controls.Add(status,0,2);shell.SetColumnSpan(status,2);
         Select("Pulpit");
     }
     static TableLayoutPanel Grid(int cols,int rows)=>new(){Dock=DockStyle.Fill,ColumnCount=cols,RowCount=rows,BackColor=Ink,Margin=new Padding(0),Padding=new Padding(0)};
@@ -133,8 +113,10 @@ internal sealed class Dashboard:Form
         b.Click+=(_,_)=>{try{action();}catch(Exception ex){MessageBox.Show(ex.Message,"CCTVG");}};return b;
     }
     static Button Tile(string icon,string title,Action action)
-    {var b=ButtonFor(icon+"\n"+title,action);b.Font=new Font("Segoe UI",17,FontStyle.Bold);b.FlatAppearance.BorderColor=Green;b.ForeColor=Green;b.Margin=new Padding(5);b.Paint+=(_,e)=>{using var brush=new LinearGradientBrush(b.ClientRectangle,Color.FromArgb(50,90,54),PanelBg,90f);e.Graphics.FillRectangle(brush,b.ClientRectangle);using var pen=new Pen(Green,1);e.Graphics.DrawRectangle(pen,0,0,b.Width-1,b.Height-1);TextRenderer.DrawText(e.Graphics,b.Text,b.Font,b.ClientRectangle,White,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.WordBreak);};return b;}
+    {var b=ButtonFor(icon+"\n"+title,action);b.Font=new Font("Segoe UI",17,FontStyle.Bold);b.FlatAppearance.BorderColor=Green;b.ForeColor=Green;b.Margin=new Padding(5);b.Paint+=(_,e)=>{if(b.Width<2||b.Height<2)return;using var brush=new LinearGradientBrush(b.ClientRectangle,Color.FromArgb(50,90,54),PanelBg,90f);e.Graphics.FillRectangle(brush,b.ClientRectangle);using var pen=new Pen(Green,1);e.Graphics.DrawRectangle(pen,0,0,b.Width-1,b.Height-1);TextRenderer.DrawText(e.Graphics,b.Text,b.Font,b.ClientRectangle,White,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.WordBreak);};return b;}
     TabPage Page(string name){var p=new TabPage(name){BackColor=Ink,ForeColor=White,Padding=new Padding(8)};local.Add(name,p);tabs.TabPages.Add(p);return p;}
+    void OpenService(string name,string url){if(Services.Take(3).Any(x=>x.Name==name))_ = OpenWeb(url,name+" "+(++aiNumber),true,name);else _ = OpenWeb(url,name);}
+    void RefreshAiBar(){aiBar.SuspendLayout();while(aiBar.Controls.Count>0)aiBar.Controls[0].Dispose();foreach(var svc in Services.Take(3)){var b=ButtonFor("+ "+svc.Name,()=>OpenService(svc.Name,svc.Url));b.Dock=DockStyle.None;b.Size=new Size(100,33);aiBar.Controls.Add(b);}foreach(var kv in aiPages.ToArray()){var p=kv.Key;var b=ButtonFor(p.Text,()=>tabs.SelectedTab=p);b.Dock=DockStyle.None;b.Size=new Size(110,33);aiBar.Controls.Add(b);var close=ButtonFor("×",()=>{aiPages.Remove(p);aiPages.Remove(p);web.Remove(p);tabs.TabPages.Remove(p);p.Dispose();RefreshAiBar();});close.Dock=DockStyle.None;close.Size=new Size(28,33);aiBar.Controls.Add(close);}aiBar.ResumeLayout();}
     void Select(string name){tabs.SelectedTab=local[name];foreach(var item in side)item.Value.BackColor=item.Key==name?Color.FromArgb(29,78,26):Ink;}
     void Save(){var tmp=file+".tmp";File.WriteAllText(tmp,JsonSerializer.Serialize(data,new JsonSerializerOptions{WriteIndented=true}));File.Move(tmp,file,true);}
     static void External(string p)=>Process.Start(new ProcessStartInfo(p){UseShellExecute=true});
@@ -142,12 +124,12 @@ internal sealed class Dashboard:Form
     WebView2? CurrentWeb()=>tabs.SelectedTab!=null&&web.TryGetValue(tabs.SelectedTab,out var w)?w:null;
     void NavigateAddress(){if(string.IsNullOrWhiteSpace(address.Text))return;var u=Url(address.Text);var w=CurrentWeb();if(w?.CoreWebView2!=null)w.CoreWebView2.Navigate(u);else _ = OpenWeb(u,"Nowa karta");}
     bool IsGoogleAuth(string url)=>Uri.TryCreate(url,UriKind.Absolute,out var u)&&u.Host.Equals("accounts.google.com",StringComparison.OrdinalIgnoreCase);
-    async Task<WebView2?> OpenWeb(string url,string title,bool showError=true)
+    async Task<WebView2?> OpenWeb(string url,string title,bool showError=true,string? aiProvider=null)
     {
         if(IsGoogleAuth(url)){MessageBox.Show("Google wymaga autoryzacji w przeglądarce systemowej.");return null;}
         var existing=web.FirstOrDefault(x=>x.Key.Tag as string==title);if(existing.Key!=null){tabs.SelectedTab=existing.Key;return existing.Value;}
         var p=new TabPage(title){BackColor=Ink,Tag=title};var w=new WebView2(){Dock=DockStyle.Fill,DefaultBackgroundColor=Ink};
-        p.Controls.Add(w);web[p]=w;tabs.TabPages.Add(p);tabs.SelectedTab=p;status.Text="  Ładowanie: "+title;
+        p.Controls.Add(w);web[p]=w;if(aiProvider!=null)aiPages[p]=aiProvider;tabs.TabPages.Add(p);tabs.SelectedTab=p;status.Text="  Ładowanie: "+title;
         try{
             environment??=await CoreWebView2Environment.CreateAsync(userDataFolder:Path.Combine(folder,"Browser")).WaitAsync(TimeSpan.FromSeconds(25));
             await w.EnsureCoreWebView2Async(environment).WaitAsync(TimeSpan.FromSeconds(25));
@@ -158,7 +140,7 @@ internal sealed class Dashboard:Form
             w.CoreWebView2.NewWindowRequested+=(_,e)=>{e.Handled=true;if(Uri.TryCreate(e.Uri,UriKind.Absolute,out var u)&&(u.Scheme=="https"||u.Scheme=="http"))_ = OpenWeb(e.Uri,u.Host);};
             w.CoreWebView2.SourceChanged+=(_,_)=>{if(tabs.SelectedTab==p)address.Text=w.Source?.AbsoluteUri??"";};
             w.CoreWebView2.NavigationCompleted+=(_,e)=>{if(tabs.SelectedTab==p)status.Text=e.IsSuccess?"  Strona załadowana":"  Błąd ładowania: "+e.WebErrorStatus+" | użyj przeglądarki systemowej w razie problemu";};
-            w.CoreWebView2.DocumentTitleChanged+=(_,_)=>{if(!p.IsDisposed)p.Text=w.CoreWebView2.DocumentTitle.Length>26?w.CoreWebView2.DocumentTitle[..26]:w.CoreWebView2.DocumentTitle;};
+            w.CoreWebView2.DocumentTitleChanged+=(_,_)=>{if(!p.IsDisposed&&!aiPages.ContainsKey(p))p.Text=w.CoreWebView2.DocumentTitle.Length>26?w.CoreWebView2.DocumentTitle[..26]:w.CoreWebView2.DocumentTitle;};
             if(url!="about:blank")w.CoreWebView2.Navigate(url);
             return w;
         }catch(Exception ex){
