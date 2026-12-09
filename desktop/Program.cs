@@ -152,8 +152,8 @@ internal sealed class Dashboard:Form
             if(data.download_folder!=null&&Directory.Exists(data.download_folder))w.CoreWebView2.Profile.DefaultDownloadFolderPath=data.download_folder;
             w.CoreWebView2.NavigationStarting+=(_,e)=>{if(IsGoogleAuth(e.Uri)){e.Cancel=true;External(e.Uri);status.Text="  Logowanie Google otwarto w przeglądarce systemowej";}};
             w.CoreWebView2.NewWindowRequested+=(_,e)=>{e.Handled=true;if(Uri.TryCreate(e.Uri,UriKind.Absolute,out var u)&&(u.Scheme=="https"||u.Scheme=="http"))_ = OpenWeb(e.Uri,u.Host);};
-            w.SourceChanged+=(_,_)=>{if(tabs.SelectedTab==p)address.Text=w.Source?.AbsoluteUri??"";};
-            w.NavigationCompleted+=(_,e)=>{if(tabs.SelectedTab==p)status.Text=e.IsSuccess?"  Strona załadowana":"  Błąd ładowania: "+e.WebErrorStatus+" | użyj przeglądarki systemowej w razie problemu";};
+            w.CoreWebView2.SourceChanged+=(_,_)=>{if(tabs.SelectedTab==p)address.Text=w.Source?.AbsoluteUri??"";};
+            w.CoreWebView2.NavigationCompleted+=(_,e)=>{if(tabs.SelectedTab==p)status.Text=e.IsSuccess?"  Strona załadowana":"  Błąd ładowania: "+e.WebErrorStatus+" | użyj przeglądarki systemowej w razie problemu";};
             w.CoreWebView2.DocumentTitleChanged+=(_,_)=>{if(!p.IsDisposed)p.Text=w.CoreWebView2.DocumentTitle.Length>26?w.CoreWebView2.DocumentTitle[..26]:w.CoreWebView2.DocumentTitle;};
             if(url!="about:blank")w.CoreWebView2.Navigate(url);
             return w;
