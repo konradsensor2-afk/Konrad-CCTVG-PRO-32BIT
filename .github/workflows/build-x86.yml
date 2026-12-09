@@ -1,4 +1,4 @@
-name: Build CCTVG 4.0 Windows x86
+name: Build CCTVG 4.2 Windows x86
 on:
   workflow_dispatch:
   push:
@@ -53,7 +53,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: CCTVG-4-0-Windows-render
+          name: CCTVG-4-2-Windows-render
           path: |
             CCTVG-Windows.png
             publish/smoke-error.txt
@@ -67,6 +67,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
-          name: CCTVG-CENTRUM-DOWODZENIA-4-0-x86
-          path: output/CCTVG_CENTRUM_DOWODZENIA_4_0_x86.exe
+          name: CCTVG-CENTRUM-DOWODZENIA-4-2-x86
+          path: output/CCTVG_CENTRUM_DOWODZENIA_4_2_x86.exe
           if-no-files-found: error
