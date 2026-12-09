@@ -1,10 +1,10 @@
 [Setup]
 AppName=CCTVG CENTRUM DOWODZENIA
-AppVersion=4.0
+AppVersion=4.2
 DefaultDirName={localappdata}\Programs\Konrad CCTVG PRO
 DefaultGroupName=CCTVG CENTRUM DOWODZENIA
 OutputDir=..\output
-OutputBaseFilename=CCTVG_CENTRUM_DOWODZENIA_4_0_x86
+OutputBaseFilename=CCTVG_CENTRUM_DOWODZENIA_4_2_x86
 SetupIconFile=..\manager.ico
 UninstallDisplayIcon={app}\CCTVG_Centrum_Dowodzenia.exe
 Compression=lzma2
