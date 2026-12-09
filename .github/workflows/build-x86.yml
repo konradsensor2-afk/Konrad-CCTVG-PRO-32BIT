@@ -1,37 +1,72 @@
-name: Build Windows x86
+name: Build CCTVG 3.0 Windows x86
 on:
   workflow_dispatch:
   push:
     branches: [main]
+    paths:
+      - 'desktop/**'
+      - 'make_icon.py'
+      - '.github/workflows/build-x86.yml'
+concurrency:
+  group: cctvg-native-x86
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-          architecture: x86
-      - name: Verify architecture and syntax
+      - name: Generate desktop icon
         run: |
-          python -c "import struct; assert struct.calcsize('P') == 4"
-          python -m py_compile app.py
-      - name: Build executable
-        run: |
-          python -m pip install pyinstaller pillow
+          python -m pip install pillow
           python make_icon.py
-          python -m PyInstaller --clean --noconfirm --onefile --windowed --name Konrad_CCTVG_PRO --icon manager.ico --add-data "manager.ico;." app.py
+      - name: Download Microsoft WebView2 bootstrapper
+        shell: pwsh
+        run: |
+          Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile MicrosoftEdgeWebview2Setup.exe
+          $sig = Get-AuthenticodeSignature MicrosoftEdgeWebview2Setup.exe
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'Invalid Microsoft signature' }
+      - name: Compile native x86 app
+        run: dotnet publish desktop/CCTVG.csproj -c Release -r win-x86 --self-contained true -o publish
+      - name: Test Windows application
+        shell: pwsh
+        run: |
+          $reg = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
+          if (!(Test-Path $reg)) {
+            Start-Process .\MicrosoftEdgeWebview2Setup.exe -ArgumentList '/silent','/install' -Wait
+          }
+          $shot = Join-Path (Get-Location) 'CCTVG-Windows.png'
+          $p = Start-Process .\publish\CCTVG_Centrum_Dowodzenia.exe -ArgumentList @('--smoke', ('"' + $shot + '"')) -PassThru
+          if (!$p.WaitForExit(120000)) { $p.Kill(); throw 'Smoke test timed out' }
+          if ($p.ExitCode -ne 0) {
+            if (Test-Path publish/smoke-error.txt) { Get-Content publish/smoke-error.txt }
+            throw "Smoke test failed: $($p.ExitCode)"
+          }
+          Write-Host 'PASS: x86, navigation, local records, embedded WebView2'
+      - name: Upload actual application render
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: CCTVG-3-0-Windows-render
+          path: |
+            CCTVG-Windows.png
+            publish/smoke-error.txt
+          if-no-files-found: warn
       - name: Install Inno Setup
         run: choco install innosetup -y --no-progress
       - name: Build installer
         shell: pwsh
         run: |
-          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer.iss
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" desktop/setup.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
-          name: CCTVG-CENTRUM-DOWODZENIA-2-2-x86
-          path: |
-            output/*.exe
-            dist/*.exe
+          name: CCTVG-CENTRUM-DOWODZENIA-3-0-x86
+          path: output/CCTVG_CENTRUM_DOWODZENIA_3_0_x86.exe
           if-no-files-found: error
