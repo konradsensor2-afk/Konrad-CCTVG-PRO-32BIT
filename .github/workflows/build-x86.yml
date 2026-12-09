@@ -18,8 +18,9 @@ jobs:
           python -m py_compile app.py
       - name: Build executable
         run: |
-          python -m pip install pyinstaller
-          python -m PyInstaller --clean --noconfirm --onefile --windowed --name Konrad_CCTVG_PRO app.py
+          python -m pip install pyinstaller pillow
+          python make_icon.py
+          python -m PyInstaller --clean --noconfirm --onefile --windowed --name Konrad_CCTVG_PRO --icon manager.ico --add-data "manager.ico;." app.py
       - name: Install Inno Setup
         run: choco install innosetup -y --no-progress
       - name: Build installer
@@ -29,7 +30,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - uses: actions/upload-artifact@v4
         with:
-          name: Konrad-CCTVG-PRO-x86
+          name: CCTVG-CENTRUM-DOWODZENIA-2-2-x86
           path: |
             output/*.exe
             dist/*.exe
