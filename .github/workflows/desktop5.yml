@@ -6,7 +6,7 @@ on:
       - '.github/workflows/desktop5.yml'
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: windows-latest
@@ -30,8 +30,18 @@ jobs:
           if (!(Test-Path $iscc)) { choco install innosetup -y; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
           & $iscc desktop5/installer.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - uses: actions/upload-artifact@v4
-        with:
-          name: CCTVG_5_0_2_Setup_x86
-          path: desktop5/out/*.exe
-          if-no-files-found: error
+      - name: Publish installer to GitHub Releases
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "v5.0.2-build-${{ github.run_id }}"
+          $file = "desktop5/out/CCTVG_5_0_2_Setup_x86.exe"
+          if (!(Test-Path $file)) { throw "Installer missing" }
+          gh release view $tag --repo "${{ github.repository }}" 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag $file --clobber --repo "${{ github.repository }}"
+          } else {
+            gh release create $tag $file --target "${{ github.sha }}" --repo "${{ github.repository }}" --title "CCTVG 5.0.2 PRO x86 - test" --notes "Native Windows x86 test installer. WebView2 Runtime required. Live Chat and embedded external EXE are not implemented. Windows runtime and Google sign-in not yet verified." --prerelease
+          }
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
