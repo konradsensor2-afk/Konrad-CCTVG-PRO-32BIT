@@ -1,0 +1,37 @@
+name: CCTVG desktop x86
+on:
+  push:
+    paths:
+      - 'desktop5/**'
+      - '.github/workflows/desktop5.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Publish native Windows app
+        run: dotnet publish desktop5/CCTVG.csproj -c Release -r win-x86 --self-contained true -o desktop5/publish
+      - name: Verify executable architecture
+        shell: pwsh
+        run: |
+          $b = [IO.File]::ReadAllBytes("desktop5/publish/CCTVG.exe")
+          $offset = [BitConverter]::ToInt32($b, 60)
+          if ([BitConverter]::ToUInt16($b, $offset+4) -ne 0x14c) { throw "Not x86" }
+      - name: Create installer
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+          & $iscc desktop5/installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CCTVG_5_0_2_Setup_x86
+          path: desktop5/out/*.exe
+          if-no-files-found: error
