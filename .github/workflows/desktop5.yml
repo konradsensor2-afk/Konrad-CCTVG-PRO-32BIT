@@ -23,6 +23,9 @@ jobs:
           $b = [IO.File]::ReadAllBytes("desktop5/publish/CCTVG.exe")
           $offset = [BitConverter]::ToInt32($b, 60)
           if ([BitConverter]::ToUInt16($b, $offset+4) -ne 0x14c) { throw "Not x86" }
+      - name: Download WebView2 bootstrapper
+        shell: pwsh
+        run: Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile desktop5/MicrosoftEdgeWebview2Setup.exe
       - name: Create installer
         shell: pwsh
         run: |
@@ -35,13 +38,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "v5.0.2-build-${{ github.run_id }}"
-          $file = "desktop5/out/CCTVG_5_0_2_Setup_x86.exe"
+          $tag = "v5.0.3-build-${{ github.run_id }}"
+          $file = "desktop5/out/CCTVG_5_0_3_Setup_x86.exe"
           if (!(Test-Path $file)) { throw "Installer missing" }
           gh release view $tag --repo "${{ github.repository }}" 2>$null
           if ($LASTEXITCODE -eq 0) {
             gh release upload $tag $file --clobber --repo "${{ github.repository }}"
           } else {
-            gh release create $tag $file --target "${{ github.sha }}" --repo "${{ github.repository }}" --title "CCTVG 5.0.2 PRO x86 - test" --notes "Native Windows x86 test installer. WebView2 Runtime required. Live Chat and embedded external EXE are not implemented. Windows runtime and Google sign-in not yet verified." --prerelease
+            gh release create $tag $file --target "${{ github.sha }}" --repo "${{ github.repository }}" --title "CCTVG 5.0.3 PRO x86 - test" --notes "Native Windows x86 test installer. WebView2 Runtime required. Live Chat and embedded external EXE are not implemented. Poprawka: WebView2 (STAThread), czytelne tabele, polski instalator z WebView2." --prerelease
           }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
