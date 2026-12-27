@@ -1,0 +1,37 @@
+name: CCTVG 6.1.1 PRO FIX x86
+on:
+  push:
+    branches:
+      - build-cctvg-6-1-1-x86
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build-x86:
+    runs-on: windows-2022
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Ensure Inno Setup
+        shell: pwsh
+        run: |
+          $p = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $p)) {
+            choco install innosetup -y --no-progress
+            if ($LASTEXITCODE -ne 0) { throw 'Inno Setup installation failed' }
+          }
+      - name: Compile and verify PE32 x86
+        shell: pwsh
+        run: ./build-windows.ps1
+      - name: Upload installer EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: CCTVG_6_1_1_PRO_FIX_Setup_x86
+          path: desktop5/out/CCTVG_6_1_1_PRO_FIX_Setup_x86.exe
+          if-no-files-found: error
+          retention-days: 7

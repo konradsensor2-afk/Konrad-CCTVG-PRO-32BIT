@@ -1,0 +1,8 @@
+PASS: MSBuild XML i architektura x86
+PASS: Inno x86, bez trybu 64-bit
+PASS: STA Main przed Windows Forms
+PASS: Wspólna inicjalizacja wszystkich trzech ścieżek
+PASS: Widok trzy okna i odświeżanie
+PASS: Dane i moduł API
+PASS: Skrypt budowania: kontrola PE32 i x86
+NOT TESTED: compilation, Inno output, runtime, logins, visual rendering, upgrade.
