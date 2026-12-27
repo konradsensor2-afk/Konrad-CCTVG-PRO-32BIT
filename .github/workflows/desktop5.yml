@@ -1,4 +1,4 @@
-name: CCTVG desktop x86
+name: CCTVG 5.5.0 test x86
 on:
   push:
     paths:
@@ -6,7 +6,7 @@ on:
       - '.github/workflows/desktop5.yml'
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     runs-on: windows-latest
@@ -25,7 +25,10 @@ jobs:
           if ([BitConverter]::ToUInt16($b, $offset+4) -ne 0x14c) { throw "Not x86" }
       - name: Download WebView2 bootstrapper
         shell: pwsh
-        run: Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile desktop5/MicrosoftEdgeWebview2Setup.exe
+        run: |
+          Invoke-WebRequest -Uri "https://go.microsoft.com/fwlink/p/?LinkId=2124703" -OutFile desktop5/MicrosoftEdgeWebview2Setup.exe
+          $sig = Get-AuthenticodeSignature desktop5/MicrosoftEdgeWebview2Setup.exe
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Microsoft Corporation') { throw 'Invalid Microsoft signature' }
       - name: Create installer
         shell: pwsh
         run: |
@@ -33,18 +36,14 @@ jobs:
           if (!(Test-Path $iscc)) { choco install innosetup -y; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
           & $iscc desktop5/installer.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Publish installer to GitHub Releases
+      - name: Verify installer exists and compute checksum
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          $tag = "v5.0.3-build-${{ github.run_id }}"
-          $file = "desktop5/out/CCTVG_5_0_3_Setup_x86.exe"
+          $file = "desktop5/out/CCTVG_5_5_0_Setup_x86.exe"
           if (!(Test-Path $file)) { throw "Installer missing" }
-          gh release view $tag --repo "${{ github.repository }}" 2>$null
-          if ($LASTEXITCODE -eq 0) {
-            gh release upload $tag $file --clobber --repo "${{ github.repository }}"
-          } else {
-            gh release create $tag $file --target "${{ github.sha }}" --repo "${{ github.repository }}" --title "CCTVG 5.0.3 PRO x86 - test" --notes "Native Windows x86 test installer. WebView2 Runtime required. Live Chat and embedded external EXE are not implemented. Poprawka: WebView2 (STAThread), czytelne tabele, polski instalator z WebView2." --prerelease
-          }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          (Get-FileHash $file -Algorithm SHA256).Hash | Set-Content "$file.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CCTVG_5_5_0_Setup_x86
+          path: desktop5/out/CCTVG_5_5_0_Setup_x86.exe*
+          if-no-files-found: error

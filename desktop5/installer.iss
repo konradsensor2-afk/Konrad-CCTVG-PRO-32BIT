@@ -1,18 +1,19 @@
 [Setup]
-AppName=CCTVG Centrum Dowodzenia
-AppVersion=5.0.3
+AppName=CCTVG Centrum Dowodzenia 5.5.0 Test
+AppId=CCTVG-Centrum-Dowodzenia-550-Test
+AppVersion=5.5.0
 AppPublisher=CCTVG Konrad Szewc
 AppPublisherURL=https://konradszewcctvg.org
 AppSupportPhone=731 263 588
-DefaultDirName={localappdata}\Programs\CCTVG5
-DefaultGroupName=CCTVG
+DefaultDirName={localappdata}\Programs\CCTVG55-Test
+DefaultGroupName=CCTVG 5.5.0 Test
 PrivilegesRequired=lowest
 OutputDir=out
-OutputBaseFilename=CCTVG_5_0_3_Setup_x86
+OutputBaseFilename=CCTVG_5_5_0_Setup_x86
 Compression=lzma2
 SolidCompression=yes
 UninstallDisplayIcon={app}\CCTVG.exe
-UninstallDisplayName=CCTVG Centrum Dowodzenia 5.0.3
+UninstallDisplayName=CCTVG Centrum Dowodzenia 5.5.0
 
 [Languages]
 Name: "polish"; MessagesFile: "compiler:Languages\Polish.isl"
@@ -27,7 +28,7 @@ Source: "MicrosoftEdgeWebview2Setup.exe"; DestDir: "{tmp}"; Flags: deleteafterin
 [Icons]
 Name: "{group}\CCTVG Centrum Dowodzenia"; Filename: "{app}\CCTVG.exe"
 Name: "{group}\Odinstaluj CCTVG"; Filename: "{uninstallexe}"
-Name: "{userdesktop}\CCTVG Centrum Dowodzenia"; Filename: "{app}\CCTVG.exe"; Tasks: desktopicon
+Name: "{userdesktop}\CCTVG Centrum Dowodzenia 5.5.0 Test"; Filename: "{app}\CCTVG.exe"; Tasks: desktopicon
 
 [Run]
 Filename: "{tmp}\MicrosoftEdgeWebview2Setup.exe"; Parameters: "/silent /install"; StatusMsg: "Instalowanie Microsoft Edge WebView2 (potrzebne do czatów AI)..."; Check: not WebView2Installed; Flags: waituntilterminated
@@ -44,3 +45,4 @@ function WebView2Installed: Boolean;
 begin
   Result := HasPv(HKLM, 'SOFTWARE\WOW6432Node\' + WV2Key) or HasPv(HKLM, 'SOFTWARE\' + WV2Key) or HasPv(HKCU, 'Software\' + WV2Key);
 end;
+
