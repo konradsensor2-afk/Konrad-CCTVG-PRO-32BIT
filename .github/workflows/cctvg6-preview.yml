@@ -1,0 +1,45 @@
+name: CCTVG 6 PRO test installers
+on:
+  push:
+    branches: ['build/cctvg6-pro-preview']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [x86, x64]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Publish
+        shell: pwsh
+        run: |
+          dotnet publish preview6/CCTVG.csproj -c Release -r win-${{ matrix.arch }} --self-contained true -p:PlatformTarget=${{ matrix.arch }} -o preview6/publish/${{ matrix.arch }}
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify native launcher architecture
+        shell: pwsh
+        run: |
+          $b = [IO.File]::ReadAllBytes("preview6/publish/${{ matrix.arch }}/CCTVG.exe")
+          $offset = [BitConverter]::ToInt32($b,60)
+          $expected = if ('${{ matrix.arch }}' -eq 'x86') { 0x14c } else { 0x8664 }
+          if ([BitConverter]::ToUInt16($b,$offset+4) -ne $expected) { throw 'Incorrect PE architecture' }
+      - name: Inno Setup
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { choco install innosetup -y; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE } }
+          & $iscc "/DArch=${{ matrix.arch }}" preview6/installer.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = "preview6/out/CCTVG_6_0_PRO_TEST_Setup_${{ matrix.arch }}.exe"
+          if (!(Test-Path $exe)) { throw "Missing installer" }
+          Get-FileHash $exe -Algorithm SHA256 | Format-List | Out-File "$exe.sha256.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CCTVG_6_0_PRO_TEST_Setup_${{ matrix.arch }}
+          path: preview6/out/*
+          if-no-files-found: error
