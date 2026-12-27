@@ -5,7 +5,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Web.WebView2.Core;
 ApplicationConfiguration.Initialize();
 Application.Run(new Workspace());
-class Workspace:Form {
+partial class Workspace:Form {
  readonly Color bg=Color.FromArgb(3,12,14), panel=Color.FromArgb(10,23,26), green=Color.FromArgb(160,255,0);
  readonly TabControl tabs=new(){Dock=DockStyle.Fill,DrawMode=TabDrawMode.OwnerDrawFixed,ItemSize=new Size(150,33),SizeMode=TabSizeMode.Fixed};
  readonly string dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"CCTVG5");
@@ -18,12 +18,12 @@ class Workspace:Form {
  record Preferences(string Company,string Folder,bool StartWithGoogle);
  Preferences prefs=new("CCTVG","",false);
  public Workspace(){
- Text="CCTVG CENTRUM DOWODZENIA 5.0 PRO";WindowState=FormWindowState.Maximized;MinimumSize=new Size(850,600);BackColor=bg;ForeColor=green;Font=new Font("Segoe UI",10);Directory.CreateDirectory(dir);clients=Load<Client>("clients");apps=Load<Entry>("apps");expenses=Load<Expense>("expenses");prefs=Load<Preferences>("settings").FirstOrDefault()??prefs;
+ AutoScaleMode=AutoScaleMode.Dpi;Text="CCTVG CENTRUM DOWODZENIA 6.1 PRO";WindowState=FormWindowState.Maximized;MinimumSize=new Size(850,600);BackColor=bg;ForeColor=green;Font=new Font("Segoe UI",10);Directory.CreateDirectory(dir);clients=Load<Client>("clients");apps=Load<Entry>("apps");expenses=Load<Expense>("expenses");prefs=Load<Preferences>("settings").FirstOrDefault()??prefs;
  var layout=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=3,BackColor=bg};layout.ColumnStyles.Add(new(SizeType.Absolute,232));layout.ColumnStyles.Add(new(SizeType.Percent,100));layout.RowStyles.Add(new(SizeType.Absolute,118));layout.RowStyles.Add(new(SizeType.Absolute,72));layout.RowStyles.Add(new(SizeType.Percent,100));Controls.Add(layout);tabs.DrawItem+=(_,e)=>{var r=e.Bounds;using var brush=new SolidBrush(e.Index==tabs.SelectedIndex?Color.FromArgb(42,84,38):panel);e.Graphics.FillRectangle(brush,r);TextRenderer.DrawText(e.Graphics,tabs.TabPages[e.Index].Text,Font,r,green,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis);};
  var title=new BrandHeader{Dock=DockStyle.Fill};layout.Controls.Add(title,0,0);layout.SetColumnSpan(title,2);title.Click+=(_,_)=>AIWorkspace("Google");
  var nav=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,BackColor=bg,Padding=new Padding(5,8,0,0)};layout.Controls.Add(nav,0,1);layout.SetRowSpan(nav,2);
- var aiBar=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=3,RowCount=1,BackColor=bg,Padding=new Padding(2,2,2,3)};for(int i=0;i<3;i++)aiBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100f/3));layout.Controls.Add(aiBar,1,1);layout.Controls.Add(tabs,1,2);
- int k=0;foreach(var n in new[]{"ChatGPT","Claude","Gemini"}){var button=new NeonButton{Text=n,AccessibleName=n,Dock=DockStyle.Fill,Font=new Font("Segoe UI",18,FontStyle.Bold),Margin=new Padding(4)};button.Click+=(_,_)=>AIWorkspace(n);aiBar.Controls.Add(button,k++,0);}
+ var aiBar=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=4,RowCount=1,BackColor=bg,Padding=new Padding(2,2,2,3)};for(int i=0;i<4;i++)aiBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,25));layout.Controls.Add(aiBar,1,1);layout.Controls.Add(tabs,1,2);
+ int k=0;foreach(var n in new[]{"ChatGPT","Claude","Gemini","3 AI W 1"}){var button=new NeonButton{Text=n,AccessibleName=n,Dock=DockStyle.Fill,Font=new Font("Segoe UI",18,FontStyle.Bold),Margin=new Padding(4)};button.Click+=(_,_)=>AIWorkspace(n);aiBar.Controls.Add(button,k++,0);}
  void Item(string name,Action action){var b=B(name,action,210);b.Height=49;b.Font=new Font("Segoe UI",11,FontStyle.Bold);nav.Controls.Add(b);}
  Item("Pulpit",HomeScreen);Item("Moje płatności",Dashboard);Item("Asystenci AI",()=>AIWorkspace());Item("Moje programy",Library);Item("Connectory",()=>LinkHub("Connectory",new[]{new Entry("GitHub","https://github.com"),new Entry("Supabase","https://supabase.com/dashboard"),new Entry("Vercel","https://vercel.com/dashboard"),new Entry("Stripe","https://dashboard.stripe.com")}));
  Item("Chmura i pliki",()=>LinkHub("Chmura i pliki",new[]{new Entry("Google Drive","https://drive.google.com"),new Entry("Gmail","https://mail.google.com"),new Entry("CMS","https://konradszewcctvg.org/cms.html")}));
@@ -46,31 +46,36 @@ class Workspace:Form {
  var p=Page("AI Workspace");
  if(aiTabs==null){
  aiBody=new Panel{Dock=DockStyle.Fill,BackColor=bg};
- aiTools=new FlowLayoutPanel{Dock=DockStyle.Top,Height=88,BackColor=panel,WrapContents=true,AutoScroll=true};
+ aiTools=new FlowLayoutPanel{Dock=DockStyle.Top,Height=48,BackColor=panel,WrapContents=true,AutoScroll=true};
  aiStatus=new Label{Dock=DockStyle.Bottom,Height=30,ForeColor=green,Text="AI Workspace • WebView2"};
  aiTabs=new TabControl{Dock=DockStyle.Fill,DrawMode=TabDrawMode.OwnerDrawFixed,ItemSize=new Size(130,32),SizeMode=TabSizeMode.Fixed};
  aiTabs.DrawItem+=(_,e)=>{using var brush=new SolidBrush(e.Index==aiTabs.SelectedIndex?Color.FromArgb(42,84,38):panel);e.Graphics.FillRectangle(brush,e.Bounds);TextRenderer.DrawText(e.Graphics,aiTabs.TabPages[e.Index].Text,Font,e.Bounds,green,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);};
  foreach(var n in aiNames){var t=new TabPage(n){BackColor=bg};aiPages[n]=t;aiTabs.TabPages.Add(t);}
- aiTabs.SelectedIndexChanged+=(_,_)=>{if(!aiDual&&aiTabs.SelectedTab!=null)EnsureAI(aiTabs.SelectedTab.Text,aiTabs.SelectedTab);};
+ BuildTripleTab();
+ aiTabs.SelectedIndexChanged+=(_,_)=>{if(!aiDual&&!changingAI)ShowSelectedAI();};
  aiSplit=new SplitContainer{Dock=DockStyle.Fill,Orientation=Orientation.Vertical,BackColor=green,SplitterWidth=6,Visible=false};
  aiLeft=new ComboBox{Width=115,DropDownStyle=ComboBoxStyle.DropDownList};aiRight=new ComboBox{Width=115,DropDownStyle=ComboBoxStyle.DropDownList};
  aiLeft.Items.AddRange(aiNames);aiRight.Items.AddRange(aiNames);aiLeft.SelectedIndex=1;aiRight.SelectedIndex=2;
  aiTools.Controls.Add(B("Zakładki",()=>SetAI(false),145));aiTools.Controls.Add(B("Dwa okna",()=>SetAI(true),145));
  aiTools.Controls.Add(new Label{Text="Lewe:",ForeColor=green,AutoSize=true,Margin=new Padding(8,10,0,0)});aiTools.Controls.Add(aiLeft);
  aiTools.Controls.Add(new Label{Text="Prawe:",ForeColor=green,AutoSize=true,Margin=new Padding(8,10,0,0)});aiTools.Controls.Add(aiRight);
- aiTools.Controls.Add(B("Zastosuj",()=>SetAI(true)));aiTools.Controls.Add(B("Odśwież",()=>{if(aiDual){foreach(var n in new[]{aiLeft.Text,aiRight.Text})if(aiViews.TryGetValue(n,out var v))v.CoreWebView2?.Reload();}else if(aiTabs.SelectedTab!=null&&aiViews.TryGetValue(aiTabs.SelectedTab.Text,out var v))v.CoreWebView2?.Reload();}));
- aiTools.Controls.Add(B("Logowanie zewn.",()=>{var n=aiDual?aiLeft.Text:aiTabs.SelectedTab?.Text??"ChatGPT";External(aiUrls[Array.IndexOf(aiNames,n)]);},145));
+ aiTools.Controls.Add(B("Zastosuj",()=>SetAI(true)));aiTools.Controls.Add(B("Odśwież",RefreshAI));
+ aiTools.Controls.Add(B("Logowanie zewn.",()=>{var n=aiDual?aiLeft.Text:aiTabs.SelectedTab?.Text??"ChatGPT";if(n==TripleName){MessageBox.Show("Użyj przycisku Otwórz przy wybranym panelu.");return;}External(aiUrls[Array.IndexOf(aiNames,n)]);},145));
  aiBody.Controls.Add(aiTabs);aiBody.Controls.Add(aiSplit);p.Controls.Add(aiBody);p.Controls.Add(aiTools);p.Controls.Add(aiStatus);
  }
- if(aiDual){aiLeft!.SelectedItem=name;if(aiRight!.Text==name)aiRight.SelectedItem=aiNames.First(n=>n!=name);SetAI(true);}else{aiTabs!.SelectedTab=aiPages[name];EnsureAI(name,aiPages[name]);}
+ changingAI=true;
+ try{aiTabs!.SelectedTab=name==TripleName?tripleTab:aiPages[name];}finally{changingAI=false;}
+ SetAI(false);
  }
+ void RestoreAIParents(){foreach(var pair in aiViews){var target=aiPages[pair.Key];if(pair.Value.Parent!=target)target.Controls.Add(pair.Value);}}
+ void ShowSelectedAI(){if(aiTabs?.SelectedTab==null)return;RestoreAIParents();if(aiTabs.SelectedTab==tripleTab){foreach(var n in TripleProviders)EnsureAI(n,tripleHosts[n]);}else EnsureAI(aiTabs.SelectedTab.Text,aiTabs.SelectedTab);}
  void SetAI(bool dual){if(aiTabs==null||aiSplit==null||aiLeft==null||aiRight==null)return;if(dual&&aiLeft.Text==aiRight.Text){MessageBox.Show("Wybierz dwa różne narzędzia AI.");return;}aiDual=dual;
- foreach(var pair in aiViews){var target=aiPages[pair.Key];if(pair.Value.Parent!=target)target.Controls.Add(pair.Value);}
+ RestoreAIParents();
  aiTabs.Visible=!dual;aiSplit.Visible=dual;
  if(dual){aiSplit.BringToFront();EnsureAI(aiLeft.Text,aiSplit.Panel1);EnsureAI(aiRight.Text,aiSplit.Panel2);if(aiSplit.Width>150)aiSplit.SplitterDistance=aiSplit.Width/2;}
- else{aiTabs.BringToFront();if(aiTabs.SelectedTab!=null)EnsureAI(aiTabs.SelectedTab.Text,aiTabs.SelectedTab);}
+ else{aiTabs.BringToFront();ShowSelectedAI();}
  }
- async void EnsureAI(string name,Control target){if(aiViews.TryGetValue(name,out var existing)){if(existing.Parent!=target)target.Controls.Add(existing);existing.BringToFront();return;}var index=Array.IndexOf(aiNames,name);if(index<0)return;var view=new WebView2{Dock=DockStyle.Fill};aiViews[name]=view;target.Controls.Add(view);view.BringToFront();try{while(initializing)await Task.Delay(100);if(env==null){initializing=true;try{env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(dir,"WebView2")).WaitAsync(TimeSpan.FromSeconds(30));}finally{initializing=false;}}await view.EnsureCoreWebView2Async(env).WaitAsync(TimeSpan.FromSeconds(40));view.CoreWebView2.Settings.AreDevToolsEnabled=false;view.CoreWebView2.NavigationCompleted+=(_,e)=>{if(aiStatus!=null&&!aiStatus.IsDisposed)aiStatus.Text=name+": "+(e.IsSuccess?"Gotowe":e.WebErrorStatus.ToString());};view.CoreWebView2.NewWindowRequested+=(_,e)=>{e.Handled=true;if(Uri.TryCreate(e.Uri,UriKind.Absolute,out var u)&&u.Scheme=="https")External(u.AbsoluteUri);};view.CoreWebView2.Navigate(aiUrls[index]);}catch(Exception e){aiViews.Remove(name);view.Dispose();if(aiStatus!=null&&!aiStatus.IsDisposed)aiStatus.Text=name+": "+e.Message+" — wybierz zakładkę ponownie.";}}
+ async void EnsureAI(string name,Control target){if(aiViews.TryGetValue(name,out var existing)){if(existing.Parent!=target)target.Controls.Add(existing);existing.BringToFront();return;}var index=Array.IndexOf(aiNames,name);if(index<0)return;var view=new WebView2{Dock=DockStyle.Fill};aiViews[name]=view;target.Controls.Add(view);view.BringToFront();try{while(initializing)await Task.Delay(100);if(env==null){initializing=true;try{env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(dir,"WebView2")).WaitAsync(TimeSpan.FromSeconds(30));}finally{initializing=false;}}await view.EnsureCoreWebView2Async(env).WaitAsync(TimeSpan.FromSeconds(40));view.CoreWebView2.Settings.AreDevToolsEnabled=false;view.CoreWebView2.NavigationCompleted+=(_,e)=>{SetHubStatus(name,e.IsSuccess?"Strona załadowana":e.WebErrorStatus.ToString());if(aiStatus!=null&&!aiStatus.IsDisposed)aiStatus.Text=name+": "+(e.IsSuccess?"Gotowe":e.WebErrorStatus.ToString());};view.CoreWebView2.NewWindowRequested+=(_,e)=>{e.Handled=true;if(Uri.TryCreate(e.Uri,UriKind.Absolute,out var u)&&u.Scheme=="https")External(u.AbsoluteUri);};view.CoreWebView2.Navigate(aiUrls[index]);}catch(Exception e){aiViews.Remove(name);view.Dispose();SetHubStatus(name,"Błąd – odśwież panel");if(aiStatus!=null&&!aiStatus.IsDisposed)aiStatus.Text=name+": "+e.Message+" — wybierz zakładkę ponownie.";}}
 
  void LinkHub(string name,Entry[] links){var p=Page(name);p.Controls.Clear();var l=new FlowLayoutPanel{Dock=DockStyle.Fill,FlowDirection=FlowDirection.TopDown,WrapContents=false,AutoScroll=true,Padding=new Padding(20)};p.Controls.Add(l);l.Controls.Add(new Label{Text=name.ToUpperInvariant(),Font=new Font("Segoe UI",22,FontStyle.Bold),ForeColor=green,Width=500,Height=48});foreach(var x in links)l.Controls.Add(B(x.Name,()=>Browser(x.Name,x.Path),260));}
  void HomeScreen(){
@@ -121,3 +126,4 @@ class BrandHeader:Control {
  using var title=new Font("Segoe UI",23,FontStyle.Bold);using var sub=new Font("Segoe UI",14,FontStyle.Regular);TextRenderer.DrawText(g,"CCTVG CENTRUM DOWODZENIA",title,new Rectangle(150,13,Math.Max(1,r.Width-350),45),Color.FromArgb(160,255,0),TextFormatFlags.HorizontalCenter|TextFormatFlags.EndEllipsis);TextRenderer.DrawText(g,"B U S I N E S S   A I   W O R K S P A C E",sub,new Rectangle(150,58,Math.Max(1,r.Width-350),32),Color.FromArgb(184,229,29),TextFormatFlags.HorizontalCenter|TextFormatFlags.EndEllipsis);
  var badge=new Rectangle(r.Width-190,22,180,52);using var path=NeonButton.Round(badge,18);using var fill=new SolidBrush(Color.FromArgb(13,25,29));g.FillPath(fill,path);using var line=new Pen(Color.FromArgb(72,96,98));g.DrawPath(line,path);using var bf=new Font("Segoe UI",10,FontStyle.Bold);TextRenderer.DrawText(g,"G   Konto Google  ▾",bf,badge,Color.White,TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter);}
 }
+
